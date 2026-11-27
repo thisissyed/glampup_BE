@@ -1,5 +1,4 @@
 import dns from "dns";
-import { logger } from "../utils/logger.js";
 
 const publicResolver = new dns.promises.Resolver();
 publicResolver.setServers(["8.8.8.8", "1.1.1.1"]);
@@ -26,8 +25,7 @@ dns.lookup = (hostname: string, options: any, callback?: any) => {
           originalLookup(hostname, options, callback);
         }
       })
-      .catch((err) => {
-        logger.debug({ hostname, err: err.message }, "Public DNS fallback failed, trying default OS lookup");
+      .catch(() => {
         originalLookup(hostname, options, callback);
       });
   } else {

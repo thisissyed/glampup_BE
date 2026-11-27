@@ -72,4 +72,3 @@ desktop.ini
 *.db-journal
 *.sqlite-journal
 
-migrations/
