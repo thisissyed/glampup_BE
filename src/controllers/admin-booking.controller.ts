@@ -116,6 +116,18 @@ export class AdminBookingController {
       next(err);
     }
   }
+
+  async getDashboardOverview(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const overview = await bookingService.getDashboardOverview();
+      res.json({
+        data: overview,
+        meta: {},
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const adminBookingController = new AdminBookingController();

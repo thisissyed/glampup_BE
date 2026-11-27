@@ -5,7 +5,7 @@ import { env } from "../config/env.js";
 export class AuthController {
   async login(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { secret } = req.body;
+      const secret = req.body.secret || req.body.password;
       const token = authService.authenticateOwner(secret);
 
       // Set secure HTTP-only cookie
@@ -20,6 +20,13 @@ export class AuthController {
         data: {
           authenticated: true,
           role: "admin",
+          token,
+          user: {
+            id: "admin-owner",
+            email: req.body.email || "rumsha@glamup.com",
+            name: "Rumsha",
+            role: "artist",
+          },
           message: "Authentication successful.",
         },
         meta: {},
@@ -55,6 +62,12 @@ export class AuthController {
         data: {
           authenticated: true,
           admin: req.admin,
+          user: {
+            id: "admin-owner",
+            email: "rumsha@glamup.com",
+            name: "Rumsha",
+            role: "artist",
+          },
         },
         meta: {},
       });

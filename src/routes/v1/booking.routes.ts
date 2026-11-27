@@ -19,7 +19,14 @@ const bookingSubmitLimiter = rateLimit({
 });
 
 router.post("/", bookingSubmitLimiter, (req, res, next) => bookingController.createBooking(req, res, next));
+router.post("/request", bookingSubmitLimiter, (req, res, next) => bookingController.createBooking(req, res, next));
+router.post("/access", (req, res, next) => bookingController.requestBookingAccess(req, res, next));
+
 router.get("/:bookingId/status", (req, res, next) => bookingController.getBookingStatus(req, res, next));
+router.get("/:bookingId", (req, res, next) => bookingController.getBookingStatus(req, res, next));
+router.post("/:bookingId/access", (req, res, next) => bookingController.requestBookingAccess(req, res, next));
+
 router.post("/:bookingId/payment-claims", (req, res, next) => bookingController.submitPaymentClaim(req, res, next));
+router.post("/:bookingId/payment-claim", (req, res, next) => bookingController.submitPaymentClaim(req, res, next));
 
 export default router;

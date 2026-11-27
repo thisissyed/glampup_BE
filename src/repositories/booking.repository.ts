@@ -149,6 +149,9 @@ export class BookingRepository {
     bookingId: string,
     businessId = "00000000-0000-0000-0000-000000000001"
   ): Promise<any | null> {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId);
+    const whereCondition = isUuid ? "b.id = $1" : "('GLM-' || UPPER(SUBSTRING(b.id::text, 1, 8))) = UPPER($1)";
+
     const query = `
       SELECT 
         b.*,
@@ -161,7 +164,7 @@ export class BookingRepository {
       FROM bookings b
       JOIN customers c ON b.customer_id = c.id
       JOIN services s ON b.service_id = s.id
-      WHERE b.id = $1 AND b.business_id = $2
+      WHERE ${whereCondition} AND b.business_id = $2
       LIMIT 1;
     `;
 
@@ -190,12 +193,10 @@ export class BookingRepository {
     bookingId: string,
     businessId = "00000000-0000-0000-0000-000000000001"
   ): Promise<BookingEntity | null> {
-    const query = `
-      SELECT *
-      FROM bookings
-      WHERE id = $1 AND business_id = $2
-      LIMIT 1;
-    `;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId);
+    const query = isUuid
+      ? `SELECT * FROM bookings WHERE id = $1 AND business_id = $2 LIMIT 1;`
+      : `SELECT * FROM bookings WHERE ('GLM-' || UPPER(SUBSTRING(id::text, 1, 8))) = UPPER($1) AND business_id = $2 LIMIT 1;`;
 
     const { rows } = await pool.query(query, [bookingId, businessId]);
     if (rows.length === 0) return null;
@@ -203,12 +204,10 @@ export class BookingRepository {
   }
 
   async verifyAccessToken(bookingId: string, token: string): Promise<BookingEntity | null> {
-    const query = `
-      SELECT *
-      FROM bookings
-      WHERE id = $1
-      LIMIT 1;
-    `;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId);
+    const query = isUuid
+      ? `SELECT * FROM bookings WHERE id = $1 LIMIT 1;`
+      : `SELECT * FROM bookings WHERE ('GLM-' || UPPER(SUBSTRING(id::text, 1, 8))) = UPPER($1) LIMIT 1;`;
 
     const { rows } = await pool.query(query, [bookingId]);
     if (rows.length === 0) return null;

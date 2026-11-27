@@ -3,7 +3,7 @@ import { bookingService } from "../services/booking.service.js";
 import { paymentService } from "../services/payment.service.js";
 import { createBookingSchema } from "../validators/booking.validator.js";
 import { paymentClaimSchema } from "../validators/payment.validator.js";
-import { UnauthenticatedError } from "../utils/errors.js";
+import { UnauthenticatedError, ValidationError } from "../utils/errors.js";
 
 export class BookingController {
   async submitPaymentClaim(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -67,6 +67,27 @@ export class BookingController {
       res.json({
         data: status,
         meta: {},
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async requestBookingAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const reference = req.body.reference || req.params.bookingId;
+      const phone = req.body.phone;
+
+      if (!reference || !phone) {
+        throw new ValidationError("Booking reference and phone number are required.");
+      }
+
+      const result = await bookingService.requestBookingAccess(reference, phone);
+      res.json({
+        data: result,
+        meta: {
+          message: "Booking access granted.",
+        },
       });
     } catch (err) {
       next(err);

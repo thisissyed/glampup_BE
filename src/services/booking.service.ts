@@ -2,6 +2,7 @@ import { pool } from "../config/database.js";
 import { bookingRepository } from "../repositories/booking.repository.js";
 import { customerRepository } from "../repositories/customer.repository.js";
 import { serviceRepository } from "../repositories/service.repository.js";
+import { quotationRepository } from "../repositories/quotation.repository.js";
 import { normalizePhoneE164 } from "../utils/phone.js";
 import { generateBookingAccessToken, hashToken } from "../utils/tokens.js";
 import { ValidationError, NotFoundError, UnauthenticatedError, InvalidStateTransitionError } from "../utils/errors.js";
@@ -141,7 +142,52 @@ export class BookingService {
     if (!booking) {
       throw new NotFoundError(`Booking with ID '${bookingId}' not found.`);
     }
-    return booking;
+
+    const quoteHistory = await quotationRepository.findRevisionsByBookingId(booking.id);
+    const { rows: paymentRows } = await pool.query(
+      "SELECT * FROM payments WHERE booking_id = $1 ORDER BY created_at DESC",
+      [booking.id]
+    );
+
+    const payments = paymentRows.map((r: any) => ({
+      id: r.id,
+      status: r.status,
+      claimedAmount: r.claimed_amount ? String(r.claimed_amount) : null,
+      verifiedAmount: r.verified_amount ? String(r.verified_amount) : null,
+      currency: r.currency || "INR",
+      method: r.payment_method,
+      transactionReference: r.transaction_reference,
+      submittedAt: r.submitted_at ? new Date(r.submitted_at).toISOString() : null,
+      verifiedAt: r.verified_at ? new Date(r.verified_at).toISOString() : null,
+      verificationNotes: r.verification_notes,
+    }));
+
+    const availableActions: string[] = [];
+    if (booking.status === "requested") availableActions.push("issue_quote", "reject");
+    if (booking.status === "awaiting_advance") availableActions.push("reissue_quote", "cancel");
+    if (booking.status === "payment_verification") availableActions.push("verify_payment", "reject_payment");
+    if (booking.status === "confirmed") availableActions.push("complete", "cancel");
+
+    return {
+      ...booking,
+      reference: `GLM-${booking.id.slice(0, 8).toUpperCase()}`,
+      serviceName: booking.serviceNameSnapshot || booking.service?.name,
+      eventStart: booking.eventStartsAt instanceof Date ? booking.eventStartsAt.toISOString() : booking.eventStartsAt,
+      quoteHistory: quoteHistory.map((q) => ({
+        id: q.id,
+        revisionNumber: q.revisionNumber,
+        quotedTotal: q.quotedTotal,
+        travelFee: q.travelFee,
+        advanceRequired: q.advanceRequired,
+        balanceDue: q.balanceDue,
+        currency: q.currency,
+        paymentDeadline: q.paymentDeadline instanceof Date ? q.paymentDeadline.toISOString() : q.paymentDeadline,
+        cancellationPolicy: q.cancellationPolicySnapshot,
+        createdAt: q.createdAt instanceof Date ? q.createdAt.toISOString() : q.createdAt,
+      })),
+      payments,
+      availableActions,
+    };
   }
 
   async rejectBooking(bookingId: string, reason?: string): Promise<BookingEntity> {
@@ -210,6 +256,140 @@ export class BookingService {
       advanceRequired: booking.advanceRequired,
       balanceDue: booking.balanceDue,
       createdAt: booking.createdAt.toISOString(),
+    };
+  }
+
+  async requestBookingAccess(reference: string, phone: string): Promise<{
+    bookingId: string;
+    bookingReference: string;
+    accessToken: string;
+    status: string;
+  }> {
+    const phoneE164 = normalizePhoneE164(phone);
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reference);
+    const whereRef = isUuid ? "b.id = $1" : "('GLM-' || UPPER(SUBSTRING(b.id::text, 1, 8))) = UPPER($1)";
+
+    const query = `
+      SELECT b.id, b.status, c.phone_e164
+      FROM bookings b
+      JOIN customers c ON b.customer_id = c.id
+      WHERE ${whereRef} AND b.business_id = $2
+      LIMIT 1;
+    `;
+
+    const { rows } = await pool.query(query, [reference, this.businessId]);
+    if (rows.length === 0 || rows[0].phone_e164 !== phoneE164) {
+      throw new NotFoundError("No matching booking found for the provided reference and phone number.");
+    }
+
+    const bookingId = rows[0].id;
+    const token = generateBookingAccessToken();
+    const tokenHash = hashToken(token);
+    await pool.query("UPDATE bookings SET access_token_hash = $1 WHERE id = $2", [tokenHash, bookingId]);
+
+    return {
+      bookingId,
+      bookingReference: `GLM-${bookingId.slice(0, 8).toUpperCase()}`,
+      accessToken: token,
+      status: rows[0].status,
+    };
+  }
+
+  async getDashboardOverview(): Promise<{
+    metrics: {
+      pendingRequests: number;
+      quotesAwaitingPayment: number;
+      upcomingConfirmed: number;
+      totalVerifiedRevenue: string;
+    };
+    recentRequests: any[];
+    upcomingBookings: any[];
+  }> {
+    const businessId = this.businessId;
+
+    const pendingRes = await pool.query(
+      "SELECT count(*)::int as count FROM bookings WHERE business_id = $1 AND status = 'requested'",
+      [businessId]
+    );
+    const pendingRequests = pendingRes.rows[0]?.count || 0;
+
+    const quotesRes = await pool.query(
+      "SELECT count(*)::int as count FROM bookings WHERE business_id = $1 AND status = 'awaiting_advance'",
+      [businessId]
+    );
+    const quotesAwaitingPayment = quotesRes.rows[0]?.count || 0;
+
+    const confirmedRes = await pool.query(
+      "SELECT count(*)::int as count FROM bookings WHERE business_id = $1 AND status = 'confirmed' AND event_starts_at >= NOW()",
+      [businessId]
+    );
+    const upcomingConfirmed = confirmedRes.rows[0]?.count || 0;
+
+    const revenueRes = await pool.query(
+      "SELECT COALESCE(SUM(p.verified_amount), 0) as total FROM payments p JOIN bookings b ON p.booking_id = b.id WHERE b.business_id = $1 AND p.status = 'verified'",
+      [businessId]
+    );
+    const totalRevNum = parseFloat(revenueRes.rows[0]?.total || "0");
+    const totalVerifiedRevenue = `₹${totalRevNum.toLocaleString("en-IN")}`;
+
+    const recentRes = await pool.query(
+      `SELECT b.*, c.full_name as customer_name, c.phone_e164 as customer_phone, s.name as current_service_name
+       FROM bookings b
+       JOIN customers c ON b.customer_id = c.id
+       JOIN services s ON b.service_id = s.id
+       WHERE b.business_id = $1 AND b.status = 'requested'
+       ORDER BY b.created_at DESC
+       LIMIT 5`,
+      [businessId]
+    );
+
+    const upcomingRes = await pool.query(
+      `SELECT b.*, c.full_name as customer_name, c.phone_e164 as customer_phone, s.name as current_service_name
+       FROM bookings b
+       JOIN customers c ON b.customer_id = c.id
+       JOIN services s ON b.service_id = s.id
+       WHERE b.business_id = $1 AND b.status IN ('confirmed', 'payment_verification', 'awaiting_advance') AND b.event_starts_at >= NOW()
+       ORDER BY b.event_starts_at ASC
+       LIMIT 5`,
+      [businessId]
+    );
+
+    const mapBookingToView = (r: any) => ({
+      id: r.id,
+      reference: `GLM-${r.id.slice(0, 8).toUpperCase()}`,
+      status: r.status,
+      serviceName: r.service_name_snapshot || r.current_service_name,
+      eventStart: r.event_starts_at instanceof Date ? r.event_starts_at.toISOString() : r.event_starts_at,
+      eventAddress: r.event_address,
+      peopleCount: Number(r.people_count),
+      currentQuotation: r.quoted_total ? {
+        id: r.current_quotation_revision_id || `q-${r.id}`,
+        revisionNumber: 1,
+        quotedTotal: String(r.quoted_total),
+        travelFee: String(r.travel_fee || "0.00"),
+        advanceRequired: String(r.advance_required || "0.00"),
+        balanceDue: String(r.balance_due || "0.00"),
+        currency: r.currency || "INR",
+        paymentDeadline: r.event_starts_at instanceof Date ? r.event_starts_at.toISOString() : r.event_starts_at,
+        cancellationPolicy: r.cancellation_policy_snapshot || null,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+      } : null,
+      paymentSummary: null,
+      customer: {
+        fullName: r.customer_name,
+        phone: r.customer_phone,
+      },
+    });
+
+    return {
+      metrics: {
+        pendingRequests,
+        quotesAwaitingPayment,
+        upcomingConfirmed,
+        totalVerifiedRevenue,
+      },
+      recentRequests: recentRes.rows.map(mapBookingToView),
+      upcomingBookings: upcomingRes.rows.map(mapBookingToView),
     };
   }
 }

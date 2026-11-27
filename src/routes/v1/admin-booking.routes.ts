@@ -8,6 +8,7 @@ const router = Router();
 router.use(requireAdmin);
 
 router.get("/", (req, res, next) => adminBookingController.listBookings(req, res, next));
+router.get("/overview", (req, res, next) => adminBookingController.getDashboardOverview(req, res, next));
 router.get("/:bookingId", (req, res, next) => adminBookingController.getBookingDetail(req, res, next));
 router.post("/:bookingId/quotations", (req, res, next) => adminBookingController.issueQuotation(req, res, next));
 router.post("/:bookingId/reject", (req, res, next) => adminBookingController.rejectBooking(req, res, next));
