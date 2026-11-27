@@ -33,12 +33,36 @@ export function createApp(): express.Application {
 
   // 3. Request identification & logging
   app.use(requestIdMiddleware);
+
+  // Return empty response for browser favicon queries without cluttering logs
+  app.get("/favicon.ico", (_req, res) => {
+    res.status(204).end();
+  });
+
   app.use(
     pinoHttp({
       logger,
       genReqId: (req) => req.id || "unknown",
       autoLogging: {
-        ignore: (req) => req.url?.includes("/health"),
+        ignore: (req) =>
+          req.url?.includes("/health") ||
+          req.url?.includes("/favicon.ico"),
+      },
+      serializers: {
+        req: (req) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+        }),
+        res: (res) => ({
+          statusCode: res.statusCode,
+        }),
+      },
+      customSuccessMessage: (req, res, responseTime) => {
+        return `${req.method} ${req.url} ${res.statusCode} (${Math.round(responseTime)}ms)`;
+      },
+      customErrorMessage: (req, res, err) => {
+        return `${req.method} ${req.url} ${res.statusCode} - ${err.message}`;
       },
     })
   );

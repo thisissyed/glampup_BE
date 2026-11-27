@@ -15,12 +15,16 @@ describe("Phase 8 Endpoints: Content, Settings & Customer OTP", () => {
   });
 
   describe("Admin Content & Upload Intents", () => {
-    it("POST /api/v1/admin/content/upload-intents should return presigned upload details", async () => {
+    it("POST /api/v1/admin/content/upload-intents should return signed Cloudinary upload details", async () => {
       vi.spyOn(contentService, "createUploadIntent").mockResolvedValueOnce({
-        uploadUrl: "https://glamup-portfolio.s3.amazonaws.com/portfolio/uuid.mp4",
-        objectKey: "portfolio/uuid.mp4",
-        publicUrl: "https://cdn.glamup.example.com/portfolio/uuid.mp4",
+        uploadUrl: "https://api.cloudinary.com/v1_1/demo/video/upload",
+        objectKey: "glamup-portfolio/uuid-12345",
+        publicUrl: "https://res.cloudinary.com/demo/video/upload/glamup-portfolio/uuid-12345",
         expiresAt: "2027-02-01T12:00:00.000Z",
+        timestamp: 1700000000,
+        signature: "mock-signature-abc",
+        apiKey: "mock-api-key",
+        folder: "glamup-portfolio",
       });
 
       const res = await request(app)
@@ -33,8 +37,10 @@ describe("Phase 8 Endpoints: Content, Settings & Customer OTP", () => {
         });
 
       expect(res.status).toBe(201);
-      expect(res.body.data.uploadUrl).toBeDefined();
-      expect(res.body.data.objectKey).toBe("portfolio/uuid.mp4");
+      expect(res.body.data.uploadUrl).toBe("https://api.cloudinary.com/v1_1/demo/video/upload");
+      expect(res.body.data.objectKey).toBe("glamup-portfolio/uuid-12345");
+      expect(res.body.data.signature).toBe("mock-signature-abc");
+      expect(res.body.data.apiKey).toBe("mock-api-key");
     });
 
     it("POST /api/v1/admin/content/:id/publish should reject publication if consent is missing", async () => {

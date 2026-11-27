@@ -15,7 +15,8 @@ export class NodemailerAdapter {
   }
 
   private initTransporter(): void {
-    if (env.SMTP_USER && env.SMTP_PASS) {
+    const isTest = process.env.NODE_ENV === "test" || env.NODE_ENV === "test";
+    if (env.SMTP_USER && env.SMTP_PASS && !isTest) {
       this.transporter = nodemailer.createTransport({
         host: env.SMTP_HOST,
         port: env.SMTP_PORT,
@@ -26,7 +27,7 @@ export class NodemailerAdapter {
         },
       });
     } else {
-      // In dev/test or when credentials are not configured, use jsonTransport/streamTransport to avoid unhandled network calls
+      // In test or when credentials are not configured, use jsonTransport to avoid network timeouts
       this.transporter = nodemailer.createTransport({
         jsonTransport: true,
       });
