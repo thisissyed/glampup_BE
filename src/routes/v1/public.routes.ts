@@ -9,6 +9,7 @@ router.get("/contact", (req, res, next) => publicController.getBusinessProfile(r
 router.get("/services", (req, res, next) => publicController.getActiveServices(req, res, next));
 router.get("/services/:serviceId", (req, res, next) => publicController.getServiceById(req, res, next));
 router.get("/portfolio", (req, res, next) => publicController.getPublishedPortfolio(req, res, next));
+router.get("/reels", (req, res, next) => publicController.getActiveReels(req, res, next));
 router.get("/availability", (req, res, next) => publicController.getAvailability(req, res, next));
 
 export default router;

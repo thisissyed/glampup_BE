@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { pool } from "../../config/database.js";
 import { requireAdmin } from "../../middleware/auth.middleware.js";
 import { adminBookingController } from "../../controllers/admin-booking.controller.js";
 import publicRoutes from "./public.routes.js";
@@ -11,6 +10,7 @@ import adminContentRoutes from "./admin-content.routes.js";
 import adminAvailabilityRoutes from "./admin-availability.routes.js";
 import adminSettingsRoutes from "./admin-settings.routes.js";
 import adminServiceRoutes from "./admin-service.routes.js";
+import adminReelRoutes from "./admin-reel.routes.js";
 import customerRoutes from "./customer.routes.js";
 
 const router = Router();
@@ -56,6 +56,10 @@ router.use("/dashboard/settings", adminSettingsRoutes);
 // 10. Service management CRUD routes (/api/v1/admin/services and /api/v1/dashboard/services)
 router.use("/admin/services", adminServiceRoutes);
 router.use("/dashboard/services", adminServiceRoutes);
+
+// 11. Featured Reels CRUD routes (/api/v1/admin/reels and /api/v1/dashboard/reels)
+router.use("/admin/reels", adminReelRoutes);
+router.use("/dashboard/reels", adminReelRoutes);
 
 // Health / ping
 router.get("/ping", (_req, res) => {

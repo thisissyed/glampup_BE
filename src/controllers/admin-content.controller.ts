@@ -105,6 +105,28 @@ export class AdminContentController {
       next(err);
     }
   }
+
+  async deleteContent(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { contentId } = req.params;
+      const id = Array.isArray(contentId) ? contentId[0] : contentId;
+
+      const deleted = await contentService.deleteContent(id);
+      if (!deleted) {
+        throw new NotFoundError(`Content with ID '${id}' not found.`);
+      }
+
+      res.json({
+        data: {
+          success: true,
+          message: "Media deleted successfully.",
+        },
+        meta: {},
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const adminContentController = new AdminContentController();

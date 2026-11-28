@@ -132,6 +132,12 @@ export class ContentService {
     }
     return updateResult.rows[0];
   }
+
+  async deleteContent(contentId: string): Promise<boolean> {
+    const query = `DELETE FROM content_items WHERE id = $1 AND business_id = $2;`;
+    const { rowCount } = await pool.query(query, [contentId, this.businessId]);
+    return (rowCount ?? 0) > 0;
+  }
 }
 
 export const contentService = new ContentService();

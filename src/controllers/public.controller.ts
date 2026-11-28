@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { catalogueService } from "../services/catalogue.service.js";
 import { availabilityService } from "../services/availability.service.js";
+import { reelRepository } from "../repositories/reel.repository.js";
 import { ValidationError } from "../utils/errors.js";
 
 export class PublicController {
@@ -51,6 +52,20 @@ export class PublicController {
         data: items,
         meta: {
           count: items.length,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getActiveReels(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const reels = await reelRepository.findActiveReels();
+      res.json({
+        data: reels,
+        meta: {
+          count: reels.length,
         },
       });
     } catch (err) {
