@@ -10,6 +10,7 @@ import adminPaymentRoutes from "./admin-payment.routes.js";
 import adminContentRoutes from "./admin-content.routes.js";
 import adminAvailabilityRoutes from "./admin-availability.routes.js";
 import adminSettingsRoutes from "./admin-settings.routes.js";
+import adminServiceRoutes from "./admin-service.routes.js";
 import customerRoutes from "./customer.routes.js";
 
 const router = Router();
@@ -52,27 +53,9 @@ router.use("/dashboard/availability", adminAvailabilityRoutes);
 router.use("/admin/settings", adminSettingsRoutes);
 router.use("/dashboard/settings", adminSettingsRoutes);
 
-// 10. Service management routes
-router.post(["/services/:serviceId/toggle-active", "/admin/services/:serviceId/toggle-active", "/dashboard/services/:serviceId/toggle-active"], requireAdmin, async (req, res, next) => {
-  try {
-    const { serviceId } = req.params;
-    const { isActive } = req.body;
-    const { rows } = await pool.query(
-      "UPDATE services SET is_active = $1, updated_at = NOW() WHERE id = $2 RETURNING *",
-      [isActive ?? true, serviceId]
-    );
-    res.json({
-      data: {
-        success: true,
-        id: serviceId,
-        isActive: rows[0]?.is_active ?? isActive,
-      },
-      meta: {},
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+// 10. Service management CRUD routes (/api/v1/admin/services and /api/v1/dashboard/services)
+router.use("/admin/services", adminServiceRoutes);
+router.use("/dashboard/services", adminServiceRoutes);
 
 // Health / ping
 router.get("/ping", (_req, res) => {
