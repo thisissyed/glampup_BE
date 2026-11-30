@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { contentService } from "../services/content.service.js";
 import { z } from "zod";
+import { NotFoundError } from "../utils/errors.js";
 
 const uploadIntentSchema = z.object({
   fileName: z.string().min(1, "fileName is required"),
