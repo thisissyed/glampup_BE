@@ -101,7 +101,7 @@ export class NodemailerAdapter {
       timeStyle: "short",
     });
 
-    const dashboardUrl = `${env.FRONTEND_ORIGIN}/dashboard/bookings/${details.bookingId}`;
+    const dashboardUrl = `${env.FRONTEND_URL}/dashboard/bookings/${details.bookingId}`;
 
     const htmlContent = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; border: 1px solid #eae0d5; border-radius: 16px; background-color: #fcfbf9; color: #4a0e17;">
