@@ -6,13 +6,23 @@ import { pool } from "../../src/config/database.js";
 
 describe("Admin Services API Endpoints", () => {
   let adminToken: string;
+  let testBaselineServiceId: string;
   let createdServiceId: string;
 
   beforeAll(async () => {
     adminToken = authService.createAdminSessionToken();
+    const res = await pool.query(
+      `INSERT INTO services (business_id, name, description, duration_minutes, base_price, is_active)
+       VALUES ('00000000-0000-0000-0000-000000000001', 'Vitest Baseline Service', 'Setup for service tests', 60, 5000, true)
+       RETURNING id`
+    );
+    testBaselineServiceId = res.rows[0].id;
   });
 
   afterAll(async () => {
+    if (testBaselineServiceId) {
+      await pool.query("DELETE FROM services WHERE id = $1", [testBaselineServiceId]);
+    }
     if (createdServiceId) {
       await pool.query("DELETE FROM services WHERE id = $1", [createdServiceId]);
     }

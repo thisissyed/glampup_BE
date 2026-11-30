@@ -1,20 +1,33 @@
 import { Request, Response, NextFunction } from "express";
 import { authService } from "../services/auth.service.js";
 import { env } from "../config/env.js";
+import { logger } from "../utils/logger.js";
 
 export class AuthController {
   async login(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      const email = req.body.email || "rumsha@glamup.com";
       const secret = req.body.secret || req.body.password;
-      const token = authService.authenticateOwner(secret);
+
+      logger.info(
+        { email, ip: req.ip, method: req.method },
+        `[AUTH] Admin login attempt for: ${email}`
+      );
+
+      const token = await authService.authenticateOwnerWithCredentials(email, secret);
 
       // Set secure HTTP-only cookie
       res.cookie("admin_session", token, {
         httpOnly: true,
         secure: env.NODE_ENV === "production",
-        sameSite: "lax",
+        sameSite: env.NODE_ENV === "production" ? "none" : "lax",
         maxAge: 24 * 60 * 60 * 1000, // 24 hours
       });
+
+      logger.info(
+        { email, ip: req.ip },
+        `[AUTH] Admin login successful for: ${email}`
+      );
 
       res.json({
         data: {
@@ -23,7 +36,7 @@ export class AuthController {
           token,
           user: {
             id: "admin-owner",
-            email: req.body.email || "rumsha@glamup.com",
+            email,
             name: "Rumsha",
             role: "artist",
           },
@@ -31,17 +44,24 @@ export class AuthController {
         },
         meta: {},
       });
-    } catch (err) {
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      logger.warn(
+        { email: req.body.email, ip: req.ip, reason: errorMessage },
+        `[AUTH] Admin login failed: ${errorMessage}`
+      );
       next(err);
     }
   }
 
-  async logout(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      logger.info({ ip: req.ip }, "[AUTH] Admin logged out");
+
       res.clearCookie("admin_session", {
         httpOnly: true,
         secure: env.NODE_ENV === "production",
-        sameSite: "lax",
+        sameSite: env.NODE_ENV === "production" ? "none" : "lax",
       });
 
       res.json({
@@ -58,6 +78,11 @@ export class AuthController {
 
   async getSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      logger.debug(
+        { ip: req.ip, admin: req.admin },
+        "[AUTH] Current admin session checked"
+      );
+
       res.json({
         data: {
           authenticated: true,

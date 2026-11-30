@@ -2,6 +2,7 @@ import { Router } from "express";
 import { serviceRepository } from "../../repositories/service.repository.js";
 import { requireAdmin } from "../../middleware/auth.middleware.js";
 import { ValidationError, NotFoundError } from "../../utils/errors.js";
+import { logger } from "../../utils/logger.js";
 
 const router = Router();
 
@@ -12,6 +13,8 @@ router.use(requireAdmin);
 router.get("/", async (_req, res, next) => {
   try {
     const services = await serviceRepository.findAllServices();
+    logger.debug({ count: services.length }, `[ADMIN SERVICE] Listed ${services.length} services`);
+
     res.json({
       data: services,
       meta: {
@@ -52,6 +55,11 @@ router.post("/", async (req, res, next) => {
       displayOrder: displayOrder !== undefined ? Number(displayOrder) : 0,
       isActive: isActive !== undefined ? Boolean(isActive) : true,
     });
+
+    logger.info(
+      { serviceId: created.id, name: created.name, price: created.basePrice },
+      `[ADMIN SERVICE] Created service: "${created.name}" (${created.id})`
+    );
 
     res.status(201).json({
       data: created,
@@ -101,6 +109,8 @@ router.put("/:serviceId", async (req, res, next) => {
       throw new NotFoundError(`Service with ID '${serviceId}' not found.`);
     }
 
+    logger.info({ serviceId, name: updated.name }, `[ADMIN SERVICE] Updated service: "${updated.name}" (${serviceId})`);
+
     res.json({
       data: updated,
       meta: {},
@@ -120,6 +130,11 @@ router.post("/:serviceId/toggle-active", async (req, res, next) => {
     if (!updated) {
       throw new NotFoundError(`Service with ID '${serviceId}' not found.`);
     }
+
+    logger.info(
+      { serviceId, isActive: updated.isActive },
+      `[ADMIN SERVICE] Toggled service active state to ${updated.isActive}: ${serviceId}`
+    );
 
     res.json({
       data: {
@@ -142,6 +157,8 @@ router.delete("/:serviceId", async (req, res, next) => {
     if (!success) {
       throw new NotFoundError(`Service with ID '${serviceId}' not found.`);
     }
+
+    logger.info({ serviceId }, `[ADMIN SERVICE] Deleted service: ${serviceId}`);
 
     res.json({
       data: {

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { contentService } from "../services/content.service.js";
 import { z } from "zod";
 import { NotFoundError } from "../utils/errors.js";
+import { logger } from "../utils/logger.js";
 
 const uploadIntentSchema = z.object({
   fileName: z.string().min(1, "fileName is required"),
@@ -34,6 +35,11 @@ export class AdminContentController {
         input.fileSizeBytes
       );
 
+      logger.info(
+        { fileName: input.fileName, mimeType: input.mimeType },
+        `[ADMIN CONTENT] Created upload intent for file: ${input.fileName}`
+      );
+
       res.status(201).json({
         data: result,
         meta: {},
@@ -47,6 +53,11 @@ export class AdminContentController {
     try {
       const input = saveContentSchema.parse(req.body);
       const item = await contentService.saveContentMetadata(input as any);
+
+      logger.info(
+        { contentId: item.id, title: item.title, category: item.category, mimeType: item.mimeType },
+        `[ADMIN CONTENT] Saved new portfolio media: "${item.title}" (${item.id})`
+      );
 
       res.status(201).json({
         data: item,
@@ -62,6 +73,12 @@ export class AdminContentController {
   async listContent(_req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const items = await contentService.listAllContentForAdmin();
+
+      logger.debug(
+        { count: items.length },
+        `[ADMIN CONTENT] Listed all portfolio media items (${items.length} items)`
+      );
+
       res.json({
         data: items,
         meta: {
@@ -79,6 +96,9 @@ export class AdminContentController {
       const id = Array.isArray(contentId) ? contentId[0] : contentId;
 
       const updated = await contentService.publishContent(id);
+
+      logger.info({ contentId: id }, `[ADMIN CONTENT] Published media item: ${id}`);
+
       res.json({
         data: updated,
         meta: {
@@ -96,6 +116,9 @@ export class AdminContentController {
       const id = Array.isArray(contentId) ? contentId[0] : contentId;
 
       const updated = await contentService.unpublishContent(id);
+
+      logger.info({ contentId: id }, `[ADMIN CONTENT] Unpublished media item: ${id}`);
+
       res.json({
         data: updated,
         meta: {
@@ -116,6 +139,8 @@ export class AdminContentController {
       if (!deleted) {
         throw new NotFoundError(`Content with ID '${id}' not found.`);
       }
+
+      logger.info({ contentId: id }, `[ADMIN CONTENT] Deleted media item: ${id}`);
 
       res.json({
         data: {

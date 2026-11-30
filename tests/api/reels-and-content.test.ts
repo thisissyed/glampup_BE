@@ -6,13 +6,23 @@ import { authService } from "../../src/services/auth.service.js";
 
 describe("Featured Reels & Gallery Content API", () => {
   let adminToken: string;
+  let testBaselineReelId: string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     adminToken = authService.createAdminSessionToken();
+    const res = await pool.query(
+      `INSERT INTO featured_reels (business_id, title, look_category, instagram_url, thumbnail_url, view_count_raw, view_count_display, is_active, display_order)
+       VALUES ('00000000-0000-0000-0000-000000000001', 'Vitest Baseline Reel', 'Bridal Artistry', 'https://www.instagram.com/reel/vitest123', 'https://images.unsplash.com/photo-1610030469983-98e550d6193c', 500000, '500K', true, 1)
+       RETURNING id`
+    );
+    testBaselineReelId = res.rows[0].id;
   });
 
   afterAll(async () => {
-    // Cleanup any test reels created
+    // Cleanup test reels created
+    if (testBaselineReelId) {
+      await pool.query("DELETE FROM featured_reels WHERE id = $1", [testBaselineReelId]);
+    }
     await pool.query("DELETE FROM featured_reels WHERE title LIKE 'Test Viral Reel%'");
   });
 

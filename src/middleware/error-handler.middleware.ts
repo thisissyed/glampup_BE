@@ -14,6 +14,34 @@ export function errorHandlerMiddleware(
 
   // Handle known AppErrors
   if (err instanceof AppError) {
+    if (err.statusCode >= 500) {
+      logger.error(
+        {
+          requestId,
+          method: req.method,
+          url: req.originalUrl,
+          statusCode: err.statusCode,
+          errorCode: err.errorCode,
+          message: err.message,
+          stack: err.stack,
+        },
+        `[API ERROR ${err.statusCode}] ${err.errorCode}: ${err.message}`
+      );
+    } else {
+      logger.warn(
+        {
+          requestId,
+          method: req.method,
+          url: req.originalUrl,
+          statusCode: err.statusCode,
+          errorCode: err.errorCode,
+          message: err.message,
+          details: err.details,
+        },
+        `[API WARN ${err.statusCode}] ${err.errorCode}: ${err.message}`
+      );
+    }
+
     res.status(err.statusCode).json({
       error: {
         code: err.errorCode,
@@ -33,6 +61,16 @@ export function errorHandlerMiddleware(
       code: issue.code,
     }));
 
+    logger.warn(
+      {
+        requestId,
+        method: req.method,
+        url: req.originalUrl,
+        details,
+      },
+      `[VALIDATION_ERROR] Invalid request payload for ${req.method} ${req.originalUrl}`
+    );
+
     res.status(400).json({
       error: {
         code: "VALIDATION_ERROR",
@@ -47,6 +85,10 @@ export function errorHandlerMiddleware(
   // Handle PostgreSQL exclusion violation (GiST 23P01)
   const pgErr = err as { code?: string; constraint?: string };
   if (pgErr.code === "23P01" || pgErr.constraint === "exclude_overlapping_active_bookings") {
+    logger.warn(
+      { requestId, method: req.method, url: req.originalUrl },
+      "[SLOT_CONFLICT] Selected booking time overlaps with an existing confirmed booking"
+    );
     res.status(409).json({
       error: {
         code: "SLOT_CONFLICT",
@@ -59,7 +101,16 @@ export function errorHandlerMiddleware(
   }
 
   // Catch-all unhandled internal errors
-  logger.error({ err, requestId, url: req.originalUrl, method: req.method }, "Unhandled server error");
+  logger.error(
+    {
+      err,
+      requestId,
+      url: req.originalUrl,
+      method: req.method,
+      stack: err.stack,
+    },
+    `[INTERNAL_ERROR 500] Unhandled server error in ${req.method} ${req.originalUrl}: ${err.message}`
+  );
 
   res.status(500).json({
     error: {

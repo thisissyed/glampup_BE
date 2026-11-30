@@ -3,6 +3,7 @@ import { bookingService } from "../services/booking.service.js";
 import { quotationService } from "../services/quotation.service.js";
 import { issueQuotationSchema } from "../validators/quotation.validator.js";
 import { BookingStatus } from "../types/index.js";
+import { logger } from "../utils/logger.js";
 
 export class AdminBookingController {
   async issueQuotation(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -12,6 +13,16 @@ export class AdminBookingController {
 
       const validatedInput = issueQuotationSchema.parse(req.body);
       const result = await quotationService.issueQuotation(id, validatedInput);
+
+      logger.info(
+        {
+          bookingId: id,
+          quotedTotal: validatedInput.quotedTotal,
+          advanceRequired: validatedInput.advanceRequired,
+          paymentDeadline: validatedInput.paymentDeadline,
+        },
+        `[ADMIN BOOKING] Quotation issued successfully for booking: ${id}`
+      );
 
       res.status(201).json({
         data: result,
@@ -36,6 +47,15 @@ export class AdminBookingController {
         limit: limit ? Number(limit) : undefined,
       });
 
+      logger.debug(
+        {
+          filterStatus: status,
+          returnedCount: result.bookings.length,
+          total: result.total,
+        },
+        `[ADMIN BOOKING] Listed ${result.bookings.length} bookings (total: ${result.total})`
+      );
+
       res.json({
         data: result.bookings,
         meta: {
@@ -55,6 +75,9 @@ export class AdminBookingController {
       const id = Array.isArray(bookingId) ? bookingId[0] : bookingId;
 
       const booking = await bookingService.getBookingDetailsForAdmin(id);
+
+      logger.debug({ bookingId: id }, `[ADMIN BOOKING] Retrieved booking detail: ${id}`);
+
       res.json({
         data: booking,
         meta: {},
@@ -71,6 +94,9 @@ export class AdminBookingController {
       const { reason } = req.body || {};
 
       const updated = await bookingService.rejectBooking(id, reason);
+
+      logger.info({ bookingId: id, reason }, `[ADMIN BOOKING] Booking rejected: ${id}`);
+
       res.json({
         data: updated,
         meta: {
@@ -89,6 +115,9 @@ export class AdminBookingController {
       const { reason } = req.body || {};
 
       const updated = await bookingService.cancelBooking(id, reason);
+
+      logger.info({ bookingId: id, reason }, `[ADMIN BOOKING] Booking cancelled: ${id}`);
+
       res.json({
         data: updated,
         meta: {
@@ -106,6 +135,9 @@ export class AdminBookingController {
       const id = Array.isArray(bookingId) ? bookingId[0] : bookingId;
 
       const updated = await bookingService.completeBooking(id);
+
+      logger.info({ bookingId: id }, `[ADMIN BOOKING] Booking marked as completed: ${id}`);
+
       res.json({
         data: updated,
         meta: {
@@ -120,6 +152,16 @@ export class AdminBookingController {
   async getDashboardOverview(_req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const overview = await bookingService.getDashboardOverview();
+
+      logger.debug(
+        {
+          pendingRequests: overview.metrics.pendingRequests,
+          upcomingConfirmed: overview.metrics.upcomingConfirmed,
+          totalRevenue: overview.metrics.totalVerifiedRevenue,
+        },
+        "[ADMIN BOOKING] Dashboard overview metrics retrieved"
+      );
+
       res.json({
         data: overview,
         meta: {},

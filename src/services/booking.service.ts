@@ -8,6 +8,8 @@ import { generateBookingAccessToken, hashToken } from "../utils/tokens.js";
 import { ValidationError, NotFoundError, UnauthenticatedError, InvalidStateTransitionError } from "../utils/errors.js";
 import { CreateBookingInput } from "../validators/booking.validator.js";
 import { BookingEntity, BookingStatus } from "../types/index.js";
+import { nodemailerAdapter } from "../integrations/email/nodemailer.adapter.js";
+import { logger } from "../utils/logger.js";
 
 export interface GuestBookingCreationResult {
   bookingId: string;
@@ -92,6 +94,39 @@ export class BookingService {
       await client.query("COMMIT");
 
       const bookingReference = `GLM-${booking.id.slice(0, 8).toUpperCase()}`;
+
+      logger.info(
+        {
+          bookingId: booking.id,
+          bookingReference,
+          customerName: customer.fullName,
+          phone: phoneE164,
+          serviceName: service.name,
+          eventDate: eventStartsAt.toISOString(),
+        },
+        `[BOOKING] New booking created successfully: ${bookingReference}`
+      );
+
+      // Asynchronously dispatch admin email notification
+      nodemailerAdapter
+        .sendAdminNewBookingNotification({
+          bookingId: booking.id,
+          bookingReference,
+          customerName: customer.fullName,
+          customerPhone: phoneE164,
+          customerEmail: customer.email,
+          serviceName: service.name,
+          eventStartsAt,
+          eventAddress: input.eventAddress,
+          peopleCount: input.peopleCount,
+          customerNotes: input.customerNotes,
+        })
+        .catch((err) => {
+          logger.error(
+            { err, bookingId: booking.id, bookingReference },
+            "[EMAIL] Error in background admin new booking notification dispatch"
+          );
+        });
 
       return {
         bookingId: booking.id,
