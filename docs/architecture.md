@@ -13,6 +13,7 @@
 Glamup With Rumsha is an independent makeup-artist business. The artist travels to the customer's chosen location. The business has no studio in the MVP.
 
 The backend provides:
+
 - Public service catalogue and published portfolio.
 - Guest booking requests.
 - Artist-side booking review, quotation, approval and rejection.
@@ -24,6 +25,7 @@ The backend provides:
 - Portfolio media metadata and upload integration with external object storage.
 
 The backend does not provide:
+
 - Customer registration/password accounts.
 - Multi-artist scheduling or staff accounts.
 - Studio appointments.
@@ -105,15 +107,15 @@ backend/
 
 ### Layer responsibilities
 
-| Layer | Responsibility | Must not do |
-|---|---|---|
-| Route | Bind HTTP method/path to middleware and controller | Contain SQL or business calculations |
-| Middleware | Authentication, authorization, validation, rate limits | Perform booking state transitions |
-| Controller | Parse validated request, call service, map result to HTTP response | Contain multi-step business logic |
-| Service | Enforce business rules and coordinate transactions | Return database driver objects directly |
-| Repository | Execute parameterized SQL and map rows | Decide whether a booking should be approved |
-| Integration | Communicate with OTP, storage, or payment provider | Bypass service-layer authorization |
-| Job | Run quote expiry and scheduled maintenance | Depend on a browser session |
+| Layer       | Responsibility                                                     | Must not do                                 |
+| ----------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| Route       | Bind HTTP method/path to middleware and controller                 | Contain SQL or business calculations        |
+| Middleware  | Authentication, authorization, validation, rate limits             | Perform booking state transitions           |
+| Controller  | Parse validated request, call service, map result to HTTP response | Contain multi-step business logic           |
+| Service     | Enforce business rules and coordinate transactions                 | Return database driver objects directly     |
+| Repository  | Execute parameterized SQL and map rows                             | Decide whether a booking should be approved |
+| Integration | Communicate with OTP, storage, or payment provider                 | Bypass service-layer authorization          |
+| Job         | Run quote expiry and scheduled maintenance                         | Depend on a browser session                 |
 
 ## 4. Database connection and transaction policy
 
@@ -131,6 +133,7 @@ backend/
 There are two separate access surfaces.
 
 ### Artist dashboard
+
 - The dashboard is private.
 - Protect it with server-side authentication before production.
 - MVP may use one owner login configured through a secure authentication implementation; no user/role tables are required in the nine-table business schema.
@@ -139,6 +142,7 @@ There are two separate access surfaces.
 - Do not accept an `isAdmin` flag, business ID, or role supplied by the browser as proof of authorization.
 
 ### Customer access
+
 - Customers can submit booking requests without creating an account.
 - Customer booking history must not be returned based only on a phone number or email address.
 - Require OTP or an equivalent verified challenge before returning a customer's private booking details.
@@ -167,6 +171,7 @@ Guest submits request
 ```
 
 Alternative terminal paths:
+
 - `requested` → `rejected`
 - `requested` → `cancelled`
 - `awaiting_advance` → `expired` when the active quotation deadline passes without a verified advance
@@ -204,12 +209,14 @@ PostgreSQL stores media metadata only in `content_items`. The binary image/video
 ## 9. Background jobs
 
 Required MVP job:
+
 - Quote expiry worker runs at least once per minute.
 - It selects `awaiting_advance` bookings whose current quotation deadline is in the past and whose advance has not been verified.
 - It locks selected booking rows, rechecks the current quotation and payment state, marks eligible bookings `expired`, and commits.
 - It must be safe to run more than once. Re-running it must not alter already expired, confirmed, rejected, cancelled, or completed bookings.
 
 Optional later jobs:
+
 - OTP cleanup.
 - Payment verification reminders.
 - Media cleanup for abandoned uploads.
@@ -220,7 +227,7 @@ Optional later jobs:
 NODE_ENV=development
 PORT=4000
 API_BASE_URL=http://localhost:4000
-FRONTEND_ORIGIN=http://localhost:3000
+FRONTEND_URL=http://localhost:3000
 DATABASE_URL=
 SESSION_SECRET=
 OWNER_LOGIN_SECRET=

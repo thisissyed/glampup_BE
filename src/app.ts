@@ -19,7 +19,7 @@ export function createApp(): express.Application {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.FRONTEND_ORIGIN.split(",").map((s) => s.trim()),
+      origin: env.FRONTEND_URL.split(",").map((s) => s.trim()),
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "Idempotency-Key"],
