@@ -46,6 +46,7 @@ This document is a binding implementation contract. It replaces generic instruct
 ## 3. Required dependencies
 
 Runtime:
+
 - `express`
 - `pg`
 - `zod`
@@ -58,6 +59,7 @@ Runtime:
 - `dotenv` for local development only, or deployment-native environment injection
 
 Development:
+
 - `typescript`
 - `tsx`
 - `@types/node`
@@ -105,6 +107,7 @@ backend/
 ## 5. Required scripts
 
 `package.json` must expose:
+
 - `dev`: run TypeScript server with reload.
 - `build`: compile TypeScript to `dist`.
 - `start`: run compiled server.
@@ -117,13 +120,15 @@ backend/
 ## 6. Environment contract
 
 Required:
+
 - `NODE_ENV`
 - `PORT`
 - `DATABASE_URL`
-- `FRONTEND_ORIGIN`
+- `FRONTEND_URL`
 - `SESSION_SECRET`
 
 Integration-specific:
+
 - `OTP_PROVIDER`
 - `OTP_API_KEY`
 - `STORAGE_PROVIDER`
@@ -138,7 +143,9 @@ Validate required variables at process startup. Fail fast with a clear variable 
 ## 7. Implementation order
 
 ### Phase 1 — Foundation
+
 Deliver:
+
 - Node/TypeScript/Express app.
 - Environment validation.
 - PostgreSQL pool and health check.
@@ -149,13 +156,16 @@ Deliver:
 - `/api/v1/health`.
 
 Acceptance:
+
 - Server starts with valid environment.
 - Server fails at startup if `DATABASE_URL` is missing/invalid.
 - Health endpoint reports API status and database reachability.
 - No secrets appear in logs.
 
 ### Phase 2 — Public catalogue and availability
+
 Deliver:
+
 - Public business endpoint.
 - Public active services endpoint.
 - Public published portfolio endpoint.
@@ -163,12 +173,15 @@ Deliver:
 - Repository tests and API tests.
 
 Acceptance:
+
 - Inactive services never appear publicly.
 - Unpublished or non-consented content never appears publicly.
 - Private availability notes never appear publicly.
 
 ### Phase 3 — Guest booking
+
 Deliver:
+
 - Phone normalization.
 - Customer find/create repository method.
 - Booking request validation and service.
@@ -177,6 +190,7 @@ Deliver:
 - Public booking response.
 
 Acceptance:
+
 - Booking can be submitted without an account.
 - Customer and booking rows are created atomically.
 - Duplicate request handling is tested.
@@ -185,7 +199,9 @@ Acceptance:
 - Public response does not expose customer internal notes.
 
 ### Phase 4 — Artist authentication and booking management
+
 Deliver:
+
 - Secure owner authentication.
 - HTTP-only session cookie.
 - `requireAdmin` middleware.
@@ -194,12 +210,15 @@ Deliver:
 - Complete/cancel endpoint where allowed.
 
 Acceptance:
+
 - Every admin route rejects unauthenticated requests.
 - Client-supplied admin flags do not grant access.
 - Invalid state transitions return `409 INVALID_STATE_TRANSITION`.
 
 ### Phase 5 — Quotation and reservation
+
 Deliver:
+
 - Quote validation.
 - Availability containment and unavailable overlap checks.
 - Transactional quote issuance.
@@ -208,6 +227,7 @@ Deliver:
 - Exclusion-constraint conflict mapping.
 
 Acceptance:
+
 - Quote deadline is individually supplied by artist.
 - Deadline must be in future.
 - Advance is positive and no greater than total.
@@ -217,7 +237,9 @@ Acceptance:
 - Two concurrent overlapping quotes cannot both commit.
 
 ### Phase 6 — Payment claim and verification
+
 Deliver:
+
 - Customer booking access verification.
 - Payment claim endpoint.
 - Admin payment queue.
@@ -225,6 +247,7 @@ Deliver:
 - Atomic payment/booking state changes.
 
 Acceptance:
+
 - Customer claim moves booking to `payment_verification`.
 - Claim does not confirm booking.
 - Only artist verification of sufficient advance confirms booking.
@@ -232,19 +255,24 @@ Acceptance:
 - Payment quotation revision belongs to the same booking.
 
 ### Phase 7 — Expiry worker
+
 Deliver:
+
 - Worker that checks expired `awaiting_advance` quotations at least once per minute.
 - Row locking and idempotent updates.
 - Worker logging and tests.
 
 Acceptance:
+
 - Expired unpaid quote becomes `expired`.
 - Its reserved range is released.
 - `payment_verification` claims submitted before deadline are not silently expired.
 - Re-running worker does not modify terminal bookings.
 
 ### Phase 8 — Availability, settings and media
+
 Deliver:
+
 - Admin availability CRUD.
 - Business settings read/update.
 - Storage upload-intent adapter.
@@ -252,6 +280,7 @@ Deliver:
 - Consent validation.
 
 Acceptance:
+
 - Availability edits cannot invalidate active bookings.
 - Large media uploads do not pass through the Node API.
 - Public content requires publication and consent.
@@ -259,6 +288,7 @@ Acceptance:
 ## 8. Required API response shape
 
 Success:
+
 ```json
 {
   "data": {},
@@ -267,6 +297,7 @@ Success:
 ```
 
 Error:
+
 ```json
 {
   "error": {
@@ -283,6 +314,7 @@ Do not return stack traces or raw PostgreSQL errors.
 ## 9. Required tests
 
 At minimum:
+
 - Valid and invalid phone normalization.
 - Guest booking creates/reuses customer correctly.
 - Cross-business customer/service references are rejected by database.
@@ -305,6 +337,7 @@ At minimum:
 ## 10. Agent reporting format
 
 At the end of each implementation task, report:
+
 1. Files created/modified.
 2. Exact behavior implemented.
 3. Database migration added, if any.

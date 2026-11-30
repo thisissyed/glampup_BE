@@ -7,7 +7,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(4000),
   API_BASE_URL: z.string().url().default("http://localhost:4000"),
-  FRONTEND_ORIGIN: z.string().default("http://localhost:3000"),
+  FRONTEND_URL: z.string().default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   OWNER_LOGIN_SECRET: z.string().min(8, "OWNER_LOGIN_SECRET must be at least 8 characters").default("rumsha_owner_secure_secret_2026"),
