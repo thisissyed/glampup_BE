@@ -6,7 +6,7 @@ import { logger } from "../utils/logger.js";
 export class AuthController {
   async login(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const email = req.body.email || "rumsha@glamup.com";
+      const email = req.body.email || "rs0256346@gmail.com";
       const secret = req.body.secret || req.body.password;
 
       logger.info(
@@ -89,7 +89,7 @@ export class AuthController {
           admin: req.admin,
           user: {
             id: "admin-owner",
-            email: "rumsha@glamup.com",
+            email: "rs0256346@gmail.com",
             name: "Rumsha",
             role: "artist",
           },

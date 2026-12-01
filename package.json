@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:unit": "vitest run tests/unit",
     "test:api": "vitest run tests/api",
+    "test:mail": "tsx scripts/test-nodemailer.ts",
     "test:coverage": "vitest run --coverage",
     "migrate": "tsx scripts/migrate.ts",
     "db:reset": "tsx scripts/db-reset-and-seed-admin.ts",

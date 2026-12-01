@@ -94,7 +94,7 @@ export class NodemailerAdapter {
       this.initTransporter();
     }
 
-    const recipient = details.adminEmail || "rumsha@glamup.com";
+    const recipient = details.adminEmail || "rs0256346@gmail.com";
     const formattedDate = details.eventStartsAt.toLocaleString("en-IN", {
       timeZone: "Asia/Kolkata",
       dateStyle: "full",

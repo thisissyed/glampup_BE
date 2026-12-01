@@ -69,10 +69,30 @@ describe("Integrations & Storage Adapters Unit Tests", () => {
   });
 
   describe("NodemailerAdapter (Active Email OTP Transport)", () => {
-    it("should dispatch OTP email and return messageId", async () => {
-      const result = await nodemailerAdapter.sendOtpEmail("client.test@example.com", "482910");
+    it("should dispatch OTP email to kkaifshaikh.27@gmail.com and return messageId", async () => {
+      const result = await nodemailerAdapter.sendOtpEmail("kkaifshaikh.27@gmail.com", "482910");
 
       expect(result.messageId).toBeDefined();
+      expect(typeof result.messageId).toBe("string");
+    });
+
+    it("should dispatch admin booking notification email to kkaifshaikh.27@gmail.com", async () => {
+      const result = await nodemailerAdapter.sendAdminNewBookingNotification({
+        bookingId: "00000000-0000-0000-0000-000000000099",
+        bookingReference: "GLM-TESTMAIL",
+        customerName: "Test Client",
+        customerPhone: "+919876543210",
+        customerEmail: "rs0256346@gmail.com",
+        serviceName: "Bridal Signature Artistry",
+        eventStartsAt: new Date("2026-12-25T10:00:00.000Z"),
+        eventAddress: "Taj Palace, Mumbai",
+        peopleCount: 1,
+        customerNotes: "Nodemailer test dispatch",
+        adminEmail: "kkaifshaikh.27@gmail.com",
+      });
+
+      expect(result.messageId).toBeDefined();
+      expect(result.messageId).not.toBe("failed");
       expect(typeof result.messageId).toBe("string");
     });
   });

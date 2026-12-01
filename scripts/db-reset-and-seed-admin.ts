@@ -33,23 +33,24 @@ async function resetAndSeedAdmin(): Promise<void> {
 
     await client.query("BEGIN");
 
-    // 2. Clear all existing data from all application tables
-    logger.info("Truncating all database tables...");
-    await client.query(`
-      TRUNCATE TABLE 
-        payments,
-        quotation_revisions,
-        bookings,
-        customers,
-        content_items,
-        featured_reels,
-        availability_slots,
-        services,
-        business_settings,
-        businesses,
-        admins
-      CASCADE;
+    // 2. Dynamically clear all existing data from all public tables (except schema_migrations)
+    logger.info("Cleaning all database tables before seeding...");
+    const { rows: tableRows } = await client.query<{ table_name: string }>(`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_type = 'BASE TABLE'
+        AND table_name <> 'schema_migrations'
+      ORDER BY table_name;
     `);
+
+    if (tableRows.length > 0) {
+      const quotedTables = tableRows
+        .map((r) => `"${r.table_name.replace(/"/g, '""')}"`)
+        .join(", ");
+      await client.query(`TRUNCATE TABLE ${quotedTables} RESTART IDENTITY CASCADE;`);
+      logger.info({ tables: tableRows.map((r) => r.table_name) }, "Truncated all application tables");
+    }
 
     // 3. Insert single master business identity
     const businessId = "00000000-0000-0000-0000-000000000001";
@@ -74,7 +75,7 @@ async function resetAndSeedAdmin(): Promise<void> {
         $1,
         'Asia/Kolkata',
         '+919820012345',
-        'rumsha@glamup.com',
+        'rs0256346@gmail.com',
         'Mumbai & Destination Weddings',
         '{}'::jsonb,
         'rumsha@upi',
@@ -84,7 +85,7 @@ async function resetAndSeedAdmin(): Promise<void> {
     `, [businessId]);
 
     // 5. Insert single admin credentials
-    const adminEmail = "rumsha@glamup.com";
+    const adminEmail = "rs0256346@gmail.com";
     const adminPassword = env.OWNER_LOGIN_SECRET || "rumsha_owner_secure_secret_2026";
     const passwordHash = hashPassword(adminPassword);
 
